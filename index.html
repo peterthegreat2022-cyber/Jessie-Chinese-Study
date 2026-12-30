@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jessie溫習閣｜互動式中文背誦卡平台</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F9F7F2',
+            cardbg: '#FFFEFA',
+            ink: '#2B2B2B',
+            inkLight: '#6E6A63',
+            inkLine: '#E2DDD3',
+            seal: '#B33A2E',
+            sealHover: '#962D22',
+            jade: '#4A6B5D',
+          },
+          fontFamily: {
+            serif: ['"Noto Serif TC"', 'Songti TC', 'PMingLiU', 'serif'],
+            sans: ['"Noto Sans TC"', 'PingFang TC', 'Microsoft JhengHei', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 宣紙細微質感與極簡捲軸 */
+    body {
+      background-color: #F9F7F2;
+      color: #2B2B2B;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(43, 43, 43, 0.025) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(43, 43, 43, 0.03) 0%, transparent 50%);
+      min-height: 100vh;
+    }
+
+    /* 3D 翻面卡片核心樣式 */
+    .perspective-1200 {
+      perspective: 1200px;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      min-height: 430px;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 1rem;
+    }
+    .flip-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 朱紅小印章風格 */
+    .zen-seal {
+      border: 1.5px solid #B33A2E;
+      color: #B33A2E;
+      font-family: "Noto Serif TC", serif;
+      letter-spacing: 0.08em;
+      box-shadow: inset 0 0 0 1px rgba(179, 58, 46, 0.15);
+    }
+
+    /* 淡墨細框與柔和陰影 */
+    .zen-card {
+      background-color: #FFFEFA;
+      border: 1px solid #E2DDD3;
+      box-shadow: 0 8px 30px -12px rgba(43, 43, 43, 0.08);
+    }
+
+    /* 提示框展開動畫 */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeSlideIn 0.3s ease-out forwards;
+    }
+
+    /* 隱藏分類捲軸 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-seal/15 selection:text-seal">
+
+  <!-- 背景輕靈水墨遠山裝飾（不干擾閱讀） -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0 opacity-35">
+    <svg class="absolute bottom-0 left-0 w-full h-56 text-[#DCD6CA]" viewBox="0 0 1440 320" preserveAspectRatio="none" fill="currentColor">
+      <path fill-opacity="0.35" d="M0,256L80,240C160,224,320,192,480,197.3C640,203,800,245,960,245.3C1120,245,1280,203,1360,181.3L1440,160L1440,320L1360,320C1280,320,1120,320,960,320C800,320,640,320,480,320C320,320,160,320,80,320L0,320Z"></path>
+      <path fill-opacity="0.22" d="M0,288L120,272C240,256,480,224,720,229.3C960,235,1200,277,1320,298.7L1440,320L1440,320L1320,320C1200,320,960,320,720,320C480,320,240,320,120,320L0,320Z"></path>
+    </svg>
+  </div>
+
+  <!-- 主應用程式容器 -->
+  <div id="app" class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-inkLine/80">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+        <div class="w-11 h-11 rounded-lg zen-seal flex flex-col items-center justify-center font-bold text-[14px] leading-none gap-0.5 select-none bg-cardbg">
+          <span>佳</span>
+          <span>熹</span>
+        </div>
+        <div>
+          <h1 class="font-serif text-xl sm:text-2xl font-bold tracking-wider text-ink leading-tight">Jessie溫習閣</h1>
+          <p class="text-xs text-inkLight tracking-widest mt-0.5">中文語文互動背誦卡平台</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span id="syncStatus" class="hidden sm:inline-flex items-center gap-1.5 text-xs text-inkLight px-2.5 py-1 rounded-full bg-cardbg border border-inkLine">
+          <span class="w-1.5 h-1.5 rounded-full bg-jade"></span>
+          <span>本機自動儲存</span>
+        </span>
+        <button onclick="exportJSON()" class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-ink transition cursor-pointer" title="匯出所有卡組為 JSON 備份">
+          匯出
+        </button>
+        <label class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-ink transition cursor-pointer" title="從 JSON 匯入卡組">
+          匯入
+          <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+        <button onclick="openDeckModal()" class="text-xs sm:text-sm px-3.5 py-2 rounded-lg bg-ink text-paper hover:bg-ink/90 transition font-medium cursor-pointer">
+          ＋ 新增卡組
+        </button>
+      </div>
+    </header>
+
+    <!-- 視圖一：首頁（分類導覽與卡組列表） -->
+    <main id="homeView" class="flex-1 py-6">
+      <!-- 分類導覽列 -->
+      <div class="flex items-center justify-between gap-3 mb-6">
+        <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <!-- 動態渲染分類按鈕 -->
+        </div>
+        <button onclick="openCategoryModal()" class="shrink-0 text-xs px-3 py-1.5 rounded-full border border-dashed border-inkLight/60 text-inkLight hover:text-ink hover:border-ink transition cursor-pointer">
+          ＋ 新增分類
+        </button>
+      </div>
+
+      <!-- 卡組網格 -->
+      <div id="deckGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- 動態渲染卡組卡片 -->
+      </div>
+
+      <!-- 空狀態 -->
+      <div id="emptyDeckState" class="hidden text-center py-16 zen-card rounded-2xl">
+        <p class="font-serif text-lg text-ink mb-2">此分類暫無背誦卡組</p>
+        <p class="text-sm text-inkLight mb-5">您可以點擊右上角「＋ 新增卡組」建立專屬的中文溫習卡。</p>
+        <button onclick="openDeckModal()" class="px-4 py-2 rounded-lg bg-ink text-paper text-sm hover:bg-ink/90 transition cursor-pointer">
+          ＋ 建立第一個卡組
+        </button>
+      </div>
+    </main>
+
+    <!-- 視圖二：翻面背誦模式（Quizlet 風格） -->
+    <section id="studyView" class="hidden flex-1 py-5 flex flex-col">
+      <!-- 頂部控制列 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex items-center gap-3">
+          <button onclick="goHome()" class="px-3 py-1.5 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-sm text-ink transition cursor-pointer">
+            ← 返回書閣
+          </button>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="studyCategoryTag" class="text-[11px] px-2 py-0.5 rounded zen-seal bg-cardbg">文言文</span>
+              <h2 id="studyDeckTitle" class="font-serif text-lg sm:text-xl font-bold text-ink">《孟子·論四端》核心背誦卡</h2>
+            </div>
+          </div>
+        </div>
+
+        <!-- 語音與溫習設定 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 語言切換 -->
+          <div class="inline-flex rounded-lg border border-inkLine bg-cardbg p-0.5 text-xs">
+            <button id="langMandarinBtn" onclick="setTTSLang('zh-CN')" class="px-2.5 py-1.5 rounded-md transition cursor-pointer font-medium">普通話</button>
+            <button id="langCantoneseBtn" onclick="setTTSLang('zh-HK')" class="px-2.5 py-1.5 rounded-md transition cursor-pointer font-medium">粵語</button>
+          </div>
+          <!-- 語速切換 -->
+          <div class="inline-flex rounded-lg border border-inkLine bg-cardbg p-0.5 text-xs">
+            <button id="rateSlowBtn" onclick="setTTSRate(0.8)" class="px-2 py-1.5 rounded-md transition cursor-pointer">0.8x</button>
+            <button id="rateNormalBtn" onclick="setTTSRate(1.0)" class="px-2 py-1.5 rounded-md transition cursor-pointer">1.0x</button>
+          </div>
+          <!-- 篩選需重溫 -->
+          <button id="filterReviewBtn" onclick="toggleReviewFilter()" class="text-xs px-3 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-ink transition cursor-pointer">
+            只看需重溫
+          </button>
+          <!-- 隨機排序 -->
+          <button onclick="shuffleStudyCards()" class="text-xs px-3 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-ink transition cursor-pointer" title="隨機排序卡片">
+            🔀 隨機
+          </button>
+          <!-- 管理卡片 -->
+          <button onclick="openManageView(currentDeckId)" class="text-xs px-3 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-ink transition cursor-pointer">
+            ✎ 管理卡片
+          </button>
+        </div>
+      </div>
+
+      <!-- 進度條 -->
+      <div class="mb-5">
+        <div class="flex justify-between text-xs text-inkLight mb-1.5">
+          <span id="studyProgressText">進度：1 / 10</span>
+          <span id="studyMasteredText">已熟練：0 / 10</span>
+        </div>
+        <div class="w-full h-1.5 bg-inkLine/70 rounded-full overflow-hidden">
+          <div id="studyProgressBar" class="h-full bg-jade transition-all duration-300 rounded-full" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <!-- 篩選無卡片提示 -->
+      <div id="studyEmptyState" class="hidden flex-1 flex flex-col items-center justify-center zen-card rounded-2xl p-10 text-center">
+        <p class="font-serif text-xl text-ink mb-2">太棒了！此篩選條件下沒有待重溫的卡片</p>
+        <p class="text-sm text-inkLight mb-6">您已熟練掌握所有卡片，可切換回顯示全部卡片再次溫習。</p>
+        <button onclick="toggleReviewFilter()" class="px-4 py-2 rounded-lg bg-ink text-paper text-sm hover:bg-ink/90 transition cursor-pointer">
+          顯示全部卡片
+        </button>
+      </div>
+
+      <!-- 3D 翻面卡片主體 -->
+      <div id="studyCardContainer" class="flex-1 flex flex-col items-center justify-center max-w-3xl w-full mx-auto">
+        <div class="w-full perspective-1200">
+          <div id="flipCardInner" class="flip-card-inner cursor-pointer" onclick="flipCard()">
+
+            <!-- 正面（提問） -->
+            <div class="flip-face zen-card p-6 sm:p-10 flex flex-col justify-between">
+              <!-- 正面頂部精簡標示 -->
+              <div class="flex items-center justify-between text-xs text-inkLight">
+                <div class="flex items-center gap-2">
+                  <span class="font-serif tracking-widest text-ink font-semibold">【提問】</span>
+                  <span id="cardStatusBadgeFront" class="px-2 py-0.5 rounded-full text-[11px] bg-[#F2EFE8] text-inkLight">需重溫</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span id="cardPageNumFront" class="font-mono tracking-wider">01 / 10</span>
+                  <button onclick="speakCurrentFace(event, 'front')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-inkLine bg-paper hover:bg-[#EFECE4] text-ink transition cursor-pointer" title="朗讀提問">
+                    🔊 <span>朗讀</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 正面中央問題 -->
+              <div class="my-auto py-6 text-center">
+                <p id="cardFrontText" class="font-serif text-xl sm:text-2xl md:text-[26px] leading-relaxed text-ink font-semibold tracking-wide">
+                  <!-- 問題內容 -->
+                </p>
+
+                <!-- 展開式語音記憶要點提示框 -->
+                <div id="hintBox" onclick="event.stopPropagation()" class="hidden mt-6 mx-auto max-w-xl text-left p-4 rounded-xl bg-[#F5F1E8] border border-seal/25 animate-fade-in">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-serif font-semibold text-seal tracking-wider">💡 記憶要點提示</span>
+                    <button onclick="speakHint(event)" class="text-xs text-seal hover:underline cursor-pointer">🔊 重聽提示</button>
+                  </div>
+                  <p id="cardHintTextFront" class="text-sm sm:text-base text-ink/90 leading-relaxed"></p>
+                </div>
+              </div>
+
+              <!-- 正面底部：語音提示按鈕與翻面指引 -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-inkLine/60">
+                <button onclick="triggerHint(event)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-seal/40 bg-seal/5 hover:bg-seal/10 text-seal text-sm font-medium transition cursor-pointer">
+                  💡 <span>語音提示</span>
+                </button>
+                <span class="text-xs text-inkLight select-none">點擊卡片或按空白鍵翻看原文 ↻</span>
+              </div>
+            </div>
+
+            <!-- 背面（背誦原文） -->
+            <div class="flip-face flip-back zen-card p-6 sm:p-10 flex flex-col justify-between bg-[#FFFEFB]">
+              <!-- 背面頂部 -->
+              <div class="flex items-center justify-between text-xs text-inkLight">
+                <div class="flex items-center gap-2">
+                  <span class="font-serif tracking-widest text-seal font-semibold">【背誦原文】</span>
+                  <span id="cardStatusBadgeBack" class="px-2 py-0.5 rounded-full text-[11px] bg-[#F2EFE8] text-inkLight">需重溫</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span id="cardPageNumBack" class="font-mono tracking-wider">01 / 10</span>
+                  <button onclick="speakCurrentFace(event, 'back')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-inkLine bg-paper hover:bg-[#EFECE4] text-ink transition cursor-pointer" title="朗讀背誦原文">
+                    🔊 <span>朗讀</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 背面中央原文 -->
+              <div class="my-auto py-5 overflow-y-auto max-h-[260px] px-1">
+                <p id="cardBackText" class="font-serif text-lg sm:text-xl md:text-2xl leading-loose text-ink whitespace-pre-line text-center">
+                  <!-- 原文內容 -->
+                </p>
+              </div>
+
+              <!-- 背面底部：記憶要點 -->
+              <div class="pt-4 border-t border-inkLine/60">
+                <div class="flex items-start gap-2 text-xs sm:text-sm text-inkLight bg-paper/90 p-3 rounded-xl border border-inkLine/60">
+                  <span class="shrink-0 font-serif font-semibold text-seal">【記憶要點】</span>
+                  <p id="cardHintTextBack" class="leading-relaxed text-ink/85"></p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 卡片下方操作列 -->
+        <div class="w-full flex items-center justify-between gap-3 mt-6">
+          <button onclick="prevCard()" class="px-4 sm:px-5 py-2.5 rounded-xl border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-sm font-medium text-ink transition cursor-pointer">
+            ← 上一張
+          </button>
+
+          <button id="toggleMasterBtn" onclick="toggleCurrentMastered()" class="px-5 py-2.5 rounded-xl border text-sm font-medium transition cursor-pointer">
+            ✓ 標記已熟練
+          </button>
+
+          <button onclick="nextCard()" class="px-4 sm:px-5 py-2.5 rounded-xl border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-sm font-medium text-ink transition cursor-pointer">
+            下一張 →
+          </button>
+        </div>
+
+        <p class="text-[11px] text-inkLight/80 mt-4 hidden sm:block">
+          快捷鍵：空白鍵翻面 ｜ ← / → 切換卡片
+        </p>
+      </div>
+    </section>
+
+    <!-- 視圖三：管理卡片模式 -->
+    <section id="manageView" class="hidden flex-1 py-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div class="flex items-center gap-3">
+          <button onclick="goHome()" class="px-3 py-1.5 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-sm text-ink transition cursor-pointer">
+            ← 返回書閣
+          </button>
+          <div>
+            <h2 id="manageDeckTitle" class="font-serif text-xl font-bold text-ink">管理卡組</h2>
+            <p id="manageDeckMeta" class="text-xs text-inkLight mt-0.5"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="startStudy(currentDeckId)" class="px-3.5 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-sm text-ink transition cursor-pointer">
+            ▶ 開始溫習
+          </button>
+          <button onclick="openCardModal()" class="px-4 py-2 rounded-lg bg-ink text-paper hover:bg-ink/90 text-sm font-medium transition cursor-pointer">
+            ＋ 新增卡片
+          </button>
+        </div>
+      </div>
+
+      <div id="manageCardList" class="space-y-3">
+        <!-- 動態渲染卡片列表 -->
+      </div>
+    </section>
+
+    <!-- 頁尾 -->
+    <footer class="mt-auto pt-8 pb-2 text-center text-xs text-inkLight/70 font-serif tracking-widest">
+      Jessie溫習閣 · 溫故知新 · 積微成著
+    </footer>
+  </div>
+
+  <!-- 彈窗：新增分類 -->
+  <div id="categoryModal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="zen-card rounded-2xl max-w-sm w-full p-6 animate-fade-in">
+      <h3 class="font-serif text-lg font-bold text-ink mb-4">新增分類</h3>
+      <input type="text" id="newCategoryInput" placeholder="例如：唐詩宋詞、古今名句..." class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink mb-5" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('categoryModal')" class="px-4 py-2 rounded-lg border border-inkLine text-sm text-inkLight hover:text-ink cursor-pointer">取消</button>
+        <button onclick="saveNewCategory()" class="px-4 py-2 rounded-lg bg-ink text-paper text-sm hover:bg-ink/90 cursor-pointer">確認新增</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：新增／編輯卡組 -->
+  <div id="deckModal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="zen-card rounded-2xl max-w-md w-full p-6 animate-fade-in">
+      <h3 id="deckModalTitle" class="font-serif text-lg font-bold text-ink mb-4">新增卡組</h3>
+      <input type="hidden" id="editDeckId" />
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-inkLight mb-1">卡組名稱</label>
+          <input type="text" id="deckTitleInput" placeholder="例如：《岳陽樓記》重點背誦卡" class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label class="block text-xs text-inkLight mb-1">所屬分類</label>
+          <select id="deckCategorySelect" class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink"></select>
+        </div>
+        <div>
+          <label class="block text-xs text-inkLight mb-1">簡介（選填）</label>
+          <input type="text" id="deckDescInput" placeholder="簡述此卡組的溫習範圍或目標" class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button onclick="closeModal('deckModal')" class="px-4 py-2 rounded-lg border border-inkLine text-sm text-inkLight hover:text-ink cursor-pointer">取消</button>
+        <button onclick="saveDeck()" class="px-4 py-2 rounded-lg bg-ink text-paper text-sm hover:bg-ink/90 cursor-pointer">儲存卡組</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：新增／編輯單張卡片 -->
+  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="zen-card rounded-2xl max-w-lg w-full p-6 animate-fade-in">
+      <h3 id="cardModalTitle" class="font-serif text-lg font-bold text-ink mb-4">新增卡片</h3>
+      <input type="hidden" id="editCardId" />
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-inkLight mb-1">正面（提問）</label>
+          <textarea id="cardFrontInput" rows="2" placeholder="輸入提問內容..." class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-inkLight mb-1">背面（背誦原文）</label>
+          <textarea id="cardBackInput" rows="3" placeholder="輸入完整背誦原文..." class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink font-serif"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-inkLight mb-1">記憶要點（語音提示內容）</label>
+          <textarea id="cardHintInput" rows="2" placeholder="當學生按下「語音提示」時顯示並朗讀的記憶要點..." class="w-full px-3.5 py-2.5 rounded-xl border border-inkLine bg-paper text-sm focus:outline-none focus:border-ink"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button onclick="closeModal('cardModal')" class="px-4 py-2 rounded-lg border border-inkLine text-sm text-inkLight hover:text-ink cursor-pointer">取消</button>
+        <button onclick="saveCard()" class="px-4 py-2 rounded-lg bg-ink text-paper text-sm hover:bg-ink/90 cursor-pointer">儲存卡片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：自訂刪除確認（取代原生 confirm） -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="zen-card rounded-2xl max-w-sm w-full p-6 animate-fade-in">
+      <h3 class="font-serif text-lg font-bold text-ink mb-2">確認刪除</h3>
+      <p id="confirmMessage" class="text-sm text-inkLight mb-6 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-lg border border-inkLine text-sm text-inkLight hover:text-ink cursor-pointer">取消</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-lg bg-seal text-paper text-sm hover:bg-sealHover cursor-pointer">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示 Toast -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-ink text-paper text-xs sm:text-sm shadow-lg transition-opacity"></div>
+
+  <!-- 核心應用程式腳本（100% 獨立本機儲存，無外部雲端依賴） -->
+  <script>
+    // ==========================================
+    // 1. 預載入資料：《孟子·論四端》核心背誦卡
+    // ==========================================
+    const STORAGE_KEY_CATEGORIES = 'jessie_study_categories_v1';
+    const STORAGE_KEY_DECKS = 'jessie_study_decks_v1';
+
+    const DEFAULT_CATEGORIES = ['文言文', '議論文', '古詩詞', '成語與語文知識'];
+
+    const DEFAULT_DECKS = [
+      {
+        id: 'deck-mengzi-siduan',
+        title: '《孟子·論四端》核心背誦卡',
+        category: '文言文',
+        description: '節錄自《孟子·公孫丑上》，涵蓋不忍人之心、四心四端、擴充四端及三大比喻論證。',
+        cards: [
+          {
+            id: 'c1',
+            front: '孟子在篇首如何提出「不忍人之心」與「治天下」的關係？（包含一個比喻）',
+            back: '「人皆有不忍人之心。先王有不忍人之心，斯有不忍人之政矣。以不忍人之心，行不忍人之政，治天下可運之掌上。」',
+            hint: '不忍人之心 → 不忍人之政 → 治天下可運之掌上（以掌上運轉為喻，言行仁政治天下之易）',
+            mastered: false
+          },
+          {
+            id: 'c2',
+            front: '孟子用哪一個生活例子，證明「人皆有不忍人之心」？',
+            back: '「今人乍見孺子將入於井，皆有怵惕惻隱之心」',
+            hint: '「乍見」指突發情況，自然流露本能同情；「怵惕」指驚懼恐慌，「惻隱」指同情憐憫。',
+            mastered: false
+          },
+          {
+            id: 'c3',
+            front: '看到小孩將掉入井中而產生惻隱之心，並不是出於哪三個原因？（排比句）',
+            back: '「非所以內交於孺子之父母也，非所以要譽於鄉黨朋友也，非惡其聲而然也。」',
+            hint: '排除三種功利動機：① 非內交（攀結父母）② 非要譽（求名鄉里）③ 非惡聲（厭惡哭聲）。',
+            mastered: false
+          },
+          {
+            id: 'c4',
+            front: '人必須具備哪「四心」，否則就不算是人？（反面排比句）',
+            back: '「無惻隱之心，非人也；無羞惡之心，非人也；無辭讓之心，非人也；無是非之心，非人也。」',
+            hint: '四個「非人也」反面排比，極言惻隱、羞惡、辭讓、是非乃人之為人的根本底線。',
+            mastered: false
+          },
+          {
+            id: 'c5',
+            front: '「四心」分別是哪「四端」（仁、義、禮、智）的開端？',
+            back: '「惻隱之心，仁之端也；羞惡之心，義之端也；辭讓之心，禮之端也；是非之心，智之端也。」',
+            hint: '惻隱→仁｜羞惡→義｜辭讓→禮｜是非→智。「端」即開端、發端。',
+            mastered: false
+          },
+          {
+            id: 'c6',
+            front: '孟子用什麼比喻，說明「四端」是人與生俱來的？',
+            back: '「人之有是四端也，猶其有四體也。」',
+            hint: '「四體」即四肢。比喻人天生有四肢，同樣天生有「四端」。',
+            mastered: false
+          },
+          {
+            id: 'c7',
+            front: '有了「四端」卻說自己或國君做不到行善，孟子稱之為什麼？',
+            back: '「有是四端而自謂不能者，自賊者也；謂其君不能者，賊其君者也。」',
+            hint: '「賊」意為殘害、傷害。自稱不能→自賊；言君不能→賊其君。',
+            mastered: false
+          },
+          {
+            id: 'c8',
+            front: '孟子用哪兩個比喻（火焰與泉水），說明「擴充四端」的原文？',
+            back: '「凡有四端於我者，知皆擴而充之矣，若火之始然，泉之始達。」',
+            hint: '「然」通「燃」；「達」指泉水流出。比喻星火燎原，泉流成河。',
+            mastered: false
+          },
+          {
+            id: 'c9',
+            front: '孟子在文末如何用「正反對比」說明擴充與不擴充「四端」的結果？',
+            back: '「苟能充之，足以保四海；苟不充之，不足以事父母。」',
+            hint: '「苟」意為如果。能擴充→保四海；不擴充→不足事父母。',
+            mastered: false
+          },
+          {
+            id: 'c10',
+            front: '課文中運用了哪三個比喻論證？（寫出原文及喻體）',
+            back: '① 掌上運轉：「以不忍人之心，行不忍人之政，治天下可運之掌上。」——以在手掌上轉動東西為喻。\n\n② 四體（四肢）：「人之有是四端也，猶其有四體也。」——以人與生俱來的四肢為喻。\n\n③ 火焰與泉水：「凡有四端於我者，知皆擴而充之矣，若火之始然，泉之始達。」——以剛燃起的火焰能變成熊熊烈火，以及剛湧出的泉水能匯成滔滔江河為喻。',
+            hint: '三大比喻：① 掌上運轉（治天下）② 四體／四肢（與生俱來）③ 火之始然、泉之始達（擴充效用）。',
+            mastered: false
+          }
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 2. 應用程式狀態與本機儲存（localStorage）
+    // ==========================================
+    let categories = [...DEFAULT_CATEGORIES];
+    let decks = JSON.parse(JSON.stringify(DEFAULT_DECKS));
+    let selectedCategory = '全部';
+    let currentDeckId = null;
+
+    // 翻面溫習狀態
+    let studyCards = [];
+    let currentCardIndex = 0;
+    let isFlipped = false;
+    let filterNeedsReview = false;
+
+    // 語音朗讀狀態
+    let ttsLang = 'zh-CN'; // 預設普通話
+    let ttsRate = 1.0;
+
+    function loadLocalStorage() {
+      try {
+        const savedCats = localStorage.getItem(STORAGE_KEY_CATEGORIES);
+        const savedDecks = localStorage.getItem(STORAGE_KEY_DECKS);
+        if (savedCats) {
+          const parsedCats = JSON.parse(savedCats);
+          if (Array.isArray(parsedCats) && parsedCats.length > 0) categories = parsedCats;
+        }
+        if (savedDecks) {
+          const parsedDecks = JSON.parse(savedDecks);
+          if (Array.isArray(parsedDecks)) decks = parsedDecks;
+        }
+      } catch (err) {
+        console.warn('讀取本機儲存失敗，使用預設資料：', err);
+      }
+    }
+
+    function saveCategoriesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(categories));
+      } catch (err) {
+        console.warn('儲存分類至本機失敗：', err);
+      }
+    }
+
+    function saveDecksToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DECKS, JSON.stringify(decks));
+      } catch (err) {
+        console.warn('儲存卡組至本機失敗：', err);
+      }
+    }
+
+    // 相容既有呼叫名稱
+    async function saveCategoriesToCloud() { saveCategoriesToStorage(); }
+    async function saveDeckToCloud() { saveDecksToStorage(); }
+    async function deleteDeckFromCloud() { saveDecksToStorage(); }
+
+    // ==========================================
+    // 3. 語音朗讀引擎（Web Speech API）
+    // ==========================================
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    // 清理朗讀文字：移除斜槓、豎線、箭頭與其他符號，僅保留中文字與自然停頓標點
+    function cleanTextForSpeech(text) {
+      const circleMap = {
+        '①': '一、', '②': '二、', '③': '三、', '④': '四、', '⑤': '五、',
+        '⑥': '六、', '⑦': '七、', '⑧': '八、', '⑨': '九、', '⑩': '十、'
+      };
+      return String(text || '')
+        .replace(/[①-⑩]/g, ch => circleMap[ch] || '')
+        .replace(/[\/／|｜→—\-]+/g, '，')
+        .replace(/[（）()]/g, '，')
+        .replace(/[「」『』【】\[\]《》〈〉💡]/g, '')
+        .replace(/[^\u4e00-\u9fff，。；？！、：\s]/g, '')
+        .replace(/，{2,}/g, '，')
+        .replace(/，([。；？！：])/g, '$1')
+        .replace(/([：；。？！])，/g, '$1')
+        .replace(/^[，、；：\s]+|[，、；：\s]+$/g, '');
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('此瀏覽器不支援語音朗讀功能');
+        return;
+      }
+      stopSpeech();
+      const cleanedText = cleanTextForSpeech(text);
+      if (!cleanedText) return;
+
+      const utterance = new SpeechSynthesisUtterance(cleanedText);
+      utterance.lang = ttsLang;
+      utterance.rate = ttsRate;
+
+      // 依所選語言優先配對合適的系統語音
+      const voices = window.speechSynthesis.getVoices();
+      if (voices && voices.length > 0) {
+        let matched = null;
+        if (ttsLang === 'zh-CN') {
+          matched = voices.find(v => v.lang.toLowerCase() === 'zh-cn')
+            || voices.find(v => v.lang.toLowerCase().startsWith('zh-cn'))
+            || voices.find(v => v.lang.toLowerCase().startsWith('zh-tw'))
+            || voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+        } else {
+          matched = voices.find(v => v.lang.toLowerCase() === 'zh-hk')
+            || voices.find(v => v.lang.toLowerCase().startsWith('zh-hk'))
+            || voices.find(v => v.lang.toLowerCase().includes('yue'))
+            || voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+        }
+        if (matched) utterance.voice = matched;
+      }
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function setTTSLang(lang) {
+      ttsLang = lang;
+      stopSpeech();
+      updateTTSButtons();
+      showToast(lang === 'zh-CN' ? '已切換為普通話朗讀' : '已切換為粵語朗讀');
+    }
+
+    function setTTSRate(rate) {
+      ttsRate = rate;
+      stopSpeech();
+      updateTTSButtons();
+      showToast(`朗讀語速已設為 ${rate.toFixed(1)}x`);
+    }
+
+    function updateTTSButtons() {
+      const mBtn = document.getElementById('langMandarinBtn');
+      const cBtn = document.getElementById('langCantoneseBtn');
+      const slowBtn = document.getElementById('rateSlowBtn');
+      const normBtn = document.getElementById('rateNormalBtn');
+
+      const activeClass = 'bg-ink text-paper';
+      const inactiveClass = 'text-inkLight hover:text-ink';
+
+      if (mBtn && cBtn) {
+        mBtn.className = `px-2.5 py-1.5 rounded-md transition cursor-pointer font-medium ${ttsLang === 'zh-CN' ? activeClass : inactiveClass}`;
+        cBtn.className = `px-2.5 py-1.5 rounded-md transition cursor-pointer font-medium ${ttsLang === 'zh-HK' ? activeClass : inactiveClass}`;
+      }
+      if (slowBtn && normBtn) {
+        slowBtn.className = `px-2.5 py-1.5 rounded-md transition cursor-pointer ${ttsRate === 0.8 ? activeClass : inactiveClass}`;
+        normBtn.className = `px-2.5 py-1.5 rounded-md transition cursor-pointer ${ttsRate === 1.0 ? activeClass : inactiveClass}`;
+      }
+    }
+
+    function speakCurrentFace(event, face) {
+      if (event) event.stopPropagation();
+      const card = studyCards[currentCardIndex];
+      if (!card) return;
+      speakText(face === 'front' ? card.front : card.back);
+    }
+
+    function triggerHint(event) {
+      if (event) event.stopPropagation();
+      const card = studyCards[currentCardIndex];
+      if (!card) return;
+      const hintBox = document.getElementById('hintBox');
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+      }
+      speakText(card.hint || '此卡片暫無記憶要點提示');
+    }
+
+    function speakHint(event) {
+      if (event) event.stopPropagation();
+      const card = studyCards[currentCardIndex];
+      if (!card) return;
+      speakText(card.hint || '此卡片暫無記憶要點提示');
+    }
+
+    // ==========================================
+    // 4. 視圖切換與共用工具
+    // ==========================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function switchView(viewId) {
+      stopSpeech();
+      ['homeView', 'studyView', 'manageView'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', id !== viewId);
+      });
+    }
+
+    function goHome() {
+      currentDeckId = null;
+      switchView('homeView');
+      renderCategories();
+      renderDecks();
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    function closeModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function openConfirmModal(message, onConfirm) {
+      document.getElementById('confirmMessage').textContent = message;
+      const okBtn = document.getElementById('confirmOkBtn');
+      const newBtn = okBtn.cloneNode(true);
+      okBtn.parentNode.replaceChild(newBtn, okBtn);
+      newBtn.addEventListener('click', () => {
+        closeModal('confirmModal');
+        onConfirm();
+      });
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 5. 首頁：分類與卡組列表
+    // ==========================================
+    function renderCategories() {
+      const container = document.getElementById('categoryTabs');
+      if (!container) return;
+      const allTabs = ['全部', ...categories];
+      container.innerHTML = allTabs.map(cat => {
+        const isActive = selectedCategory === cat;
+        return `
+          <button onclick="selectCategory('${escapeHtml(cat)}')"
+            class="shrink-0 text-xs sm:text-sm px-3.5 py-1.5 rounded-full border transition cursor-pointer ${
+              isActive
+                ? 'bg-ink text-paper border-ink font-medium'
+                : 'bg-cardbg text-inkLight border-inkLine hover:text-ink hover:border-inkLight'
+            }">
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderDecks();
+    }
+
+    function openCategoryModal() {
+      const input = document.getElementById('newCategoryInput');
+      input.value = '';
+      document.getElementById('categoryModal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function saveNewCategory() {
+      const input = document.getElementById('newCategoryInput');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('請輸入分類名稱');
+        return;
+      }
+      if (categories.includes(name) || name === '全部') {
+        showToast('此分類已存在');
+        return;
+      }
+      categories.push(name);
+      saveCategoriesToStorage();
+      closeModal('categoryModal');
+      renderCategories();
+      showToast(`已新增分類「${name}」`);
+    }
+
+    function renderDecks() {
+      const grid = document.getElementById('deckGrid');
+      const emptyState = document.getElementById('emptyDeckState');
+      const filtered = selectedCategory === '全部'
+        ? decks
+        : decks.filter(d => d.category === selectedCategory);
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.innerHTML = filtered.map(deck => {
+        const total = deck.cards ? deck.cards.length : 0;
+        const mastered = deck.cards ? deck.cards.filter(c => c.mastered).length : 0;
+        const pct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+
+        return `
+          <div class="zen-card rounded-2xl p-5 flex flex-col justify-between hover:shadow-md transition group">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <span class="text-[11px] px-2 py-0.5 rounded zen-seal bg-cardbg">${escapeHtml(deck.category || '未分類')}</span>
+                <div class="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition">
+                  <button onclick="openDeckModal('${escapeHtml(deck.id)}')" class="text-xs px-2 py-1 rounded hover:bg-[#F2EFE8] text-inkLight hover:text-ink cursor-pointer" title="編輯卡組資訊">✎</button>
+                  <button onclick="confirmDeleteDeck('${escapeHtml(deck.id)}')" class="text-xs px-2 py-1 rounded hover:bg-seal/10 text-inkLight hover:text-seal cursor-pointer" title="刪除卡組">✕</button>
+                </div>
+              </div>
+              <h3 class="font-serif text-lg font-bold text-ink mb-1.5 leading-snug cursor-pointer hover:text-seal transition" onclick="startStudy('${escapeHtml(deck.id)}')">
+                ${escapeHtml(deck.title)}
+              </h3>
+              <p class="text-xs text-inkLight leading-relaxed line-clamp-2 mb-4">
+                ${escapeHtml(deck.description || '點擊開始互動翻面溫習')}
+              </p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-[11px] text-inkLight mb-1.5">
+                <span>共 ${total} 張卡片</span>
+                <span>已熟練 ${mastered} / ${total}</span>
+              </div>
+              <div class="w-full h-1.5 bg-inkLine/70 rounded-full overflow-hidden mb-4">
+                <div class="h-full bg-jade rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="startStudy('${escapeHtml(deck.id)}')" class="flex-1 py-2 rounded-xl bg-ink text-paper text-xs sm:text-sm font-medium hover:bg-ink/90 transition cursor-pointer">
+                  開始背誦
+                </button>
+                <button onclick="openManageView('${escapeHtml(deck.id)}')" class="px-3 py-2 rounded-xl border border-inkLine bg-paper hover:bg-[#EFECE4] text-xs sm:text-sm text-ink transition cursor-pointer">
+                  管理
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDeckModal(deckId = null) {
+      const titleEl = document.getElementById('deckModalTitle');
+      const idInput = document.getElementById('editDeckId');
+      const titleInput = document.getElementById('deckTitleInput');
+      const catSelect = document.getElementById('deckCategorySelect');
+      const descInput = document.getElementById('deckDescInput');
+
+      catSelect.innerHTML = categories.map(cat =>
+        `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`
+      ).join('');
+
+      if (deckId) {
+        const deck = decks.find(d => d.id === deckId);
+        if (!deck) return;
+        titleEl.textContent = '編輯卡組';
+        idInput.value = deck.id;
+        titleInput.value = deck.title;
+        catSelect.value = categories.includes(deck.category) ? deck.category : categories[0];
+        descInput.value = deck.description || '';
+      } else {
+        titleEl.textContent = '新增卡組';
+        idInput.value = '';
+        titleInput.value = '';
+        catSelect.value = selectedCategory !== '全部' && categories.includes(selectedCategory)
+          ? selectedCategory
+          : categories[0];
+        descInput.value = '';
+      }
+
+      document.getElementById('deckModal').classList.remove('hidden');
+      setTimeout(() => titleInput.focus(), 50);
+    }
+
+    function saveDeck() {
+      const id = document.getElementById('editDeckId').value;
+      const title = document.getElementById('deckTitleInput').value.trim();
+      const category = document.getElementById('deckCategorySelect').value;
+      const description = document.getElementById('deckDescInput').value.trim();
+
+      if (!title) {
+        showToast('請輸入卡組名稱');
+        return;
+      }
+
+      if (id) {
+        const deck = decks.find(d => d.id === id);
+        if (deck) {
+          deck.title = title;
+          deck.category = category;
+          deck.description = description;
+        }
+        showToast('卡組資訊已更新');
+      } else {
+        const newDeck = {
+          id: 'deck-' + Date.now(),
+          title,
+          category,
+          description,
+          cards: []
+        };
+        decks.unshift(newDeck);
+        showToast('已建立新卡組，可點「管理」新增卡片');
+      }
+
+      saveDecksToStorage();
+      closeModal('deckModal');
+      renderDecks();
+    }
+
+    function confirmDeleteDeck(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+      openConfirmModal(`確定要刪除「${deck.title}」及其內所有卡片嗎？此操作無法復原。`, () => {
+        decks = decks.filter(d => d.id !== deckId);
+        saveDecksToStorage();
+        renderDecks();
+        showToast('已刪除卡組');
+      });
+    }
+
+    // ==========================================
+    // 6. 翻面背誦模式
+    // ==========================================
+    function startStudy(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+      if (!deck.cards || deck.cards.length === 0) {
+        showToast('此卡組尚未有卡片，請先新增卡片');
+        openManageView(deckId);
+        return;
+      }
+
+      currentDeckId = deckId;
+      filterNeedsReview = false;
+      currentCardIndex = 0;
+      isFlipped = false;
+
+      document.getElementById('studyCategoryTag').textContent = deck.category || '未分類';
+      document.getElementById('studyDeckTitle').textContent = deck.title;
+
+      updateFilterButton();
+      buildStudyCards();
+      switchView('studyView');
+      renderStudyCard();
+    }
+
+    function buildStudyCards() {
+      const deck = decks.find(d => d.id === currentDeckId);
+      if (!deck) {
+        studyCards = [];
+        return;
+      }
+      studyCards = filterNeedsReview
+        ? deck.cards.filter(c => !c.mastered)
+        : [...deck.cards];
+
+      if (currentCardIndex >= studyCards.length) {
+        currentCardIndex = Math.max(0, studyCards.length - 1);
+      }
+    }
+
+    function renderStudyCard() {
+      const deck = decks.find(d => d.id === currentDeckId);
+      if (!deck) return;
+
+      const totalInDeck = deck.cards.length;
+      const masteredInDeck = deck.cards.filter(c => c.mastered).length;
+      const emptyEl = document.getElementById('studyEmptyState');
+      const cardContainer = document.getElementById('studyCardContainer');
+
+      document.getElementById('studyMasteredText').textContent = `已熟練：${masteredInDeck} / ${totalInDeck}`;
+
+      if (studyCards.length === 0) {
+        document.getElementById('studyProgressText').textContent = '進度：0 / 0';
+        document.getElementById('studyProgressBar').style.width = '100%';
+        emptyEl.classList.remove('hidden');
+        cardContainer.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      cardContainer.classList.remove('hidden');
+
+      const card = studyCards[currentCardIndex];
+      const pageNum = `${String(currentCardIndex + 1).padStart(2, '0')} / ${String(studyCards.length).padStart(2, '0')}`;
+      const progressPct = Math.round(((currentCardIndex + 1) / studyCards.length) * 100);
+
+      document.getElementById('studyProgressText').textContent = `進度：${currentCardIndex + 1} / ${studyCards.length}`;
+      document.getElementById('studyProgressBar').style.width = `${progressPct}%`;
+      document.getElementById('cardPageNumFront').textContent = pageNum;
+      document.getElementById('cardPageNumBack').textContent = pageNum;
+
+      document.getElementById('cardFrontText').textContent = card.front;
+      document.getElementById('cardBackText').textContent = card.back;
+      document.getElementById('cardHintTextFront').textContent = card.hint || '暫無記憶要點';
+      document.getElementById('cardHintTextBack').textContent = card.hint || '暫無記憶要點';
+
+      // 重置翻面與提示框
+      isFlipped = false;
+      document.getElementById('flipCardInner').classList.remove('is-flipped');
+      document.getElementById('hintBox').classList.add('hidden');
+
+      // 更新熟練狀態標示
+      const badgeClass = card.mastered
+        ? 'px-2 py-0.5 rounded-full text-[11px] bg-jade/15 text-jade font-medium'
+        : 'px-2 py-0.5 rounded-full text-[11px] bg-[#F2EFE8] text-inkLight';
+      const badgeText = card.mastered ? '已熟練' : '需重溫';
+
+      const bFront = document.getElementById('cardStatusBadgeFront');
+      const bBack = document.getElementById('cardStatusBadgeBack');
+      bFront.className = badgeClass;
+      bFront.textContent = badgeText;
+      bBack.className = badgeClass;
+      bBack.textContent = badgeText;
+
+      const masterBtn = document.getElementById('toggleMasterBtn');
+      if (card.mastered) {
+        masterBtn.className = 'px-5 py-2.5 rounded-xl border border-jade bg-jade text-paper text-sm font-medium transition cursor-pointer';
+        masterBtn.textContent = '✓ 已熟練（點此取消）';
+      } else {
+        masterBtn.className = 'px-5 py-2.5 rounded-xl border border-jade/50 bg-cardbg hover:bg-jade/10 text-jade text-sm font-medium transition cursor-pointer';
+        masterBtn.textContent = '✓ 標記已熟練';
+      }
+    }
+
+    function flipCard() {
+      if (studyCards.length === 0) return;
+      isFlipped = !isFlipped;
+      document.getElementById('flipCardInner').classList.toggle('is-flipped', isFlipped);
+    }
+
+    function prevCard() {
+      if (studyCards.length <= 1) return;
+      stopSpeech();
+      currentCardIndex = (currentCardIndex - 1 + studyCards.length) % studyCards.length;
+      renderStudyCard();
+    }
+
+    function nextCard() {
+      if (studyCards.length <= 1) return;
+      stopSpeech();
+      currentCardIndex = (currentCardIndex + 1) % studyCards.length;
+      renderStudyCard();
+    }
+
+    function toggleCurrentMastered() {
+      const card = studyCards[currentCardIndex];
+      if (!card) return;
+      card.mastered = !card.mastered;
+      saveDecksToStorage();
+      if (filterNeedsReview) {
+        buildStudyCards();
+      }
+      renderStudyCard();
+    }
+
+    function updateFilterButton() {
+      const btn = document.getElementById('filterReviewBtn');
+      if (!btn) return;
+      if (filterNeedsReview) {
+        btn.className = 'text-xs px-3 py-2 rounded-lg border border-seal bg-seal text-paper transition cursor-pointer font-medium';
+        btn.textContent = '顯示全部卡片';
+      } else {
+        btn.className = 'text-xs px-3 py-2 rounded-lg border border-inkLine bg-cardbg hover:bg-[#F2EFE8] text-ink transition cursor-pointer';
+        btn.textContent = '只看需重溫';
+      }
+    }
+
+    function toggleReviewFilter() {
+      stopSpeech();
+      filterNeedsReview = !filterNeedsReview;
+      currentCardIndex = 0;
+      updateFilterButton();
+      buildStudyCards();
+      renderStudyCard();
+    }
+
+    function shuffleStudyCards() {
+      if (studyCards.length <= 1) return;
+      stopSpeech();
+      for (let i = studyCards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [studyCards[i], studyCards[j]] = [studyCards[j], studyCards[i]];
+      }
+      currentCardIndex = 0;
+      renderStudyCard();
+      showToast('已隨機排序卡片');
+    }
+
+    // ==========================================
+    // 7. 管理卡片模式
+    // ==========================================
+    function openManageView(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+      currentDeckId = deckId;
+      document.getElementById('manageDeckTitle').textContent = deck.title;
+      document.getElementById('manageDeckMeta').textContent = `分類：${deck.category || '未分類'} ｜ 共 ${deck.cards.length} 張卡片`;
+      switchView('manageView');
+      renderManageCards();
+    }
+
+    function renderManageCards() {
+      const deck = decks.find(d => d.id === currentDeckId);
+      const list = document.getElementById('manageCardList');
+      if (!deck || !list) return;
+
+      document.getElementById('manageDeckMeta').textContent = `分類：${deck.category || '未分類'} ｜ 共 ${deck.cards.length} 張卡片`;
+
+      if (deck.cards.length === 0) {
+        list.innerHTML = `
+          <div class="zen-card rounded-2xl p-10 text-center">
+            <p class="font-serif text-ink mb-2">此卡組暫無卡片</p>
+            <p class="text-xs text-inkLight mb-4">點擊右上角「＋ 新增卡片」開始建立背誦題目。</p>
+            <button onclick="openCardModal()" class="px-4 py-2 rounded-lg bg-ink text-paper text-sm cursor-pointer">＋ 新增第一張卡片</button>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = deck.cards.map((card, idx) => `
+        <div class="zen-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div class="flex-1 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs text-inkLight">#${String(idx + 1).padStart(2, '0')}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full ${card.mastered ? 'bg-jade/15 text-jade' : 'bg-[#F2EFE8] text-inkLight'}">
+                ${card.mastered ? '已熟練' : '需重溫'}
+              </span>
+            </div>
+            <p class="font-serif font-semibold text-ink text-sm sm:text-base">${escapeHtml(card.front)}</p>
+            <p class="font-serif text-ink/85 text-sm whitespace-pre-line bg-paper p-3 rounded-lg border border-inkLine/60">${escapeHtml(card.back)}</p>
+            ${card.hint ? `<p class="text-xs text-inkLight"><span class="text-seal font-medium">💡 提示：</span>${escapeHtml(card.hint)}</p>` : ''}
+          </div>
+          <div class="flex sm:flex-col gap-2 shrink-0">
+            <button onclick="openCardModal('${escapeHtml(card.id)}')" class="px-3 py-1.5 rounded-lg border border-inkLine bg-paper hover:bg-[#EFECE4] text-xs text-ink cursor-pointer">編輯</button>
+            <button onclick="confirmDeleteCard('${escapeHtml(card.id)}')" class="px-3 py-1.5 rounded-lg border border-seal/30 text-seal hover:bg-seal/10 text-xs cursor-pointer">刪除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openCardModal(cardId = null) {
+      const deck = decks.find(d => d.id === currentDeckId);
+      if (!deck) return;
+
+      const titleEl = document.getElementById('cardModalTitle');
+      const idInput = document.getElementById('editCardId');
+      const frontInput = document.getElementById('cardFrontInput');
+      const backInput = document.getElementById('cardBackInput');
+      const hintInput = document.getElementById('cardHintInput');
+
+      if (cardId) {
+        const card = deck.cards.find(c => c.id === cardId);
+        if (!card) return;
+        titleEl.textContent = '編輯卡片';
+        idInput.value = card.id;
+        frontInput.value = card.front;
+        backInput.value = card.back;
+        hintInput.value = card.hint || '';
+      } else {
+        titleEl.textContent = '新增卡片';
+        idInput.value = '';
+        frontInput.value = '';
+        backInput.value = '';
+        hintInput.value = '';
+      }
+
+      document.getElementById('cardModal').classList.remove('hidden');
+      setTimeout(() => frontInput.focus(), 50);
+    }
+
+    function saveCard() {
+      const deck = decks.find(d => d.id === currentDeckId);
+      if (!deck) return;
+
+      const id = document.getElementById('editCardId').value;
+      const front = document.getElementById('cardFrontInput').value.trim();
+      const back = document.getElementById('cardBackInput').value.trim();
+      const hint = document.getElementById('cardHintInput').value.trim();
+
+      if (!front || !back) {
+        showToast('請填寫正面提問與背面背誦原文');
+        return;
+      }
+
+      if (id) {
+        const card = deck.cards.find(c => c.id === id);
+        if (card) {
+          card.front = front;
+          card.back = back;
+          card.hint = hint;
+        }
+        showToast('卡片已更新');
+      } else {
+        deck.cards.push({
+          id: 'c-' + Date.now(),
+          front,
+          back,
+          hint,
+          mastered: false
+        });
+        showToast('已新增卡片');
+      }
+
+      saveDecksToStorage();
+      closeModal('cardModal');
+      renderManageCards();
+    }
+
+    function confirmDeleteCard(cardId) {
+      const deck = decks.find(d => d.id === currentDeckId);
+      if (!deck) return;
+      openConfirmModal('確定要刪除這張卡片嗎？此操作無法復原。', () => {
+        deck.cards = deck.cards.filter(c => c.id !== cardId);
+        saveDecksToStorage();
+        renderManageCards();
+        showToast('已刪除卡片');
+      });
+    }
+
+    // ==========================================
+    // 8. 匯出與匯入 JSON 備份
+    // ==========================================
+    function exportJSON() {
+      try {
+        const payload = {
+          app: 'Jessie溫習閣',
+          exportedAt: new Date().toISOString(),
+          categories,
+          decks
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Jessie溫習閣_備份_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已匯出 JSON 備份檔案');
+      } catch (err) {
+        showToast('匯出失敗，請重試');
+      }
+    }
+
+    function importJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || !Array.isArray(data.decks)) {
+            showToast('檔案格式不正確');
+            return;
+          }
+          if (Array.isArray(data.categories)) {
+            data.categories.forEach(cat => {
+              if (!categories.includes(cat)) categories.push(cat);
+            });
+          }
+          const existingIds = new Set(decks.map(d => d.id));
+          let addedCount = 0;
+          data.decks.forEach(d => {
+            if (d && d.id && !existingIds.has(d.id)) {
+              decks.push(d);
+              addedCount++;
+            } else if (d) {
+              const idx = decks.findIndex(x => x.id === d.id);
+              if (idx >= 0) decks[idx] = d;
+            }
+          });
+          saveCategoriesToStorage();
+          saveDecksToStorage();
+          goHome();
+          showToast(`匯入完成（新增 ${addedCount} 個卡組）`);
+        } catch (err) {
+          showToast('無法解析 JSON 檔案');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // ==========================================
+    // 9. 鍵盤快捷鍵與初始化
+    // ==========================================
+    document.addEventListener('keydown', e => {
+      const studyVisible = !document.getElementById('studyView').classList.contains('hidden');
+      const anyModalOpen = ['categoryModal', 'deckModal', 'cardModal', 'confirmModal']
+        .some(id => !document.getElementById(id).classList.contains('hidden'));
+
+      if (!studyVisible || anyModalOpen) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        flipCard();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        nextCard();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        prevCard();
+      }
+    });
+
+    window.onload = function () {
+      loadLocalStorage();
+      updateTTSButtons();
+      renderCategories();
+      renderDecks();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+    };
+  </script>
+</body>
+</html>
