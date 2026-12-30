@@ -637,22 +637,52 @@
       utterance.lang = ttsLang;
       utterance.rate = ttsRate;
 
-      // 依所選語言優先配對合適的系統語音
+      // 依所選語言與女聲關鍵字優先配對合適的系統語音
       const voices = window.speechSynthesis.getVoices();
       if (voices && voices.length > 0) {
-        let matched = null;
-        if (ttsLang === 'zh-CN') {
-          matched = voices.find(v => v.lang.toLowerCase() === 'zh-cn')
-            || voices.find(v => v.lang.toLowerCase().startsWith('zh-cn'))
-            || voices.find(v => v.lang.toLowerCase().startsWith('zh-tw'))
-            || voices.find(v => v.lang.toLowerCase().startsWith('zh'));
-        } else {
-          matched = voices.find(v => v.lang.toLowerCase() === 'zh-hk')
-            || voices.find(v => v.lang.toLowerCase().startsWith('zh-hk'))
-            || voices.find(v => v.lang.toLowerCase().includes('yue'))
-            || voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+        const femaleKeywords = [
+          'tingting', 'mei-jia', 'meijia', 'sin-ji', 'sinji', 'xiaoxiao',
+          'xiaoyi', 'yaoyao', 'huihui', 'lili', 'xiaobei', 'xiaoni',
+          'female', 'woman', 'girl', '女', '曉曉', '婷婷', '美佳', '詩琪', '雅瑤'
+        ];
+        const maleKeywords = [
+          'kangkang', 'yunjian', 'yunxi', 'yunyang', 'yunfeng', 'danny',
+          'male', 'man', 'boy', '男', '康康', '雲健', '雲希'
+        ];
+
+        const langVoices = voices.filter(v => {
+          const lang = (v.lang || '').toLowerCase();
+          if (ttsLang === 'zh-CN') {
+            return lang === 'zh-cn' || lang.startsWith('zh-cn') || lang.startsWith('zh-sg') || lang.startsWith('zh-tw');
+          }
+          return lang === 'zh-hk' || lang.startsWith('zh-hk') || lang.includes('yue');
+        });
+
+        const pool = langVoices.length > 0
+          ? langVoices
+          : voices.filter(v => (v.lang || '').toLowerCase().startsWith('zh'));
+
+        const scoreVoice = (v) => {
+          const name = (v.name || '').toLowerCase();
+          const lang = (v.lang || '').toLowerCase();
+          let score = 0;
+          if (ttsLang === 'zh-CN') {
+            if (lang === 'zh-cn' || lang.startsWith('zh-cn')) score += 30;
+            else if (lang.startsWith('zh-tw')) score += 15;
+          } else {
+            if (lang === 'zh-hk' || lang.startsWith('zh-hk')) score += 30;
+            else if (lang.includes('yue')) score += 25;
+          }
+          if (femaleKeywords.some(k => name.includes(k.toLowerCase()))) score += 60;
+          if (maleKeywords.some(k => name.includes(k.toLowerCase()))) score -= 80;
+          if (v.localService) score += 5;
+          return score;
+        };
+
+        if (pool.length > 0) {
+          pool.sort((a, b) => scoreVoice(b) - scoreVoice(a));
+          utterance.voice = pool[0];
         }
-        if (matched) utterance.voice = matched;
       }
 
       window.speechSynthesis.speak(utterance);
@@ -1360,6 +1390,9 @@
       renderDecks();
       if ('speechSynthesis' in window) {
         window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = () => {
+          window.speechSynthesis.getVoices();
+        };
       }
     };
   </script>
